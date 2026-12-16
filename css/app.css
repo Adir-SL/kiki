@@ -574,3 +574,55 @@ body.player-open .toast, body.in-fs .toast { bottom: calc(24px + var(--safe-b));
 @keyframes indet { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
 .cv-status { margin: 10px 0 4px; }
 #cvIntro { margin: 0 0 10px; }
+
+/* ---------- library tabs: Inbox / Podcasts / Files ---------- */
+.lib-tabs {
+  display: flex; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 14px; background: var(--surface-2);
+  position: sticky; top: calc(4px + var(--safe-t)); z-index: 5;
+}
+.lib-tab {
+  flex: 1; height: 38px; border-radius: 10px; font-weight: 650; font-size: 14.5px; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.lib-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); }
+.tab-badge {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 750;
+  background: var(--accent); color: var(--accent-ink); display: inline-grid; place-items: center;
+}
+.tab-badge[hidden] { display: none; }
+.lib-pane[hidden] { display: none; }
+body:not(.tab-files) .fab { display: none; }
+.head-actions { display: inline-flex; align-items: center; gap: 4px; }
+.text-btn { color: var(--accent); font-weight: 650; font-size: 14px; padding: 6px 8px; border-radius: 8px; }
+.text-btn:hover { background: var(--surface-2); }
+.text-btn[hidden] { display: none; }
+#inboxRefresh.spinning svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* search */
+.pod-search {
+  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; margin-bottom: 8px;
+  border-radius: 12px; background: var(--surface-2); color: var(--muted);
+}
+.pod-search svg { width: 18px; height: 18px; flex: none; }
+.pod-search input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 16px; /* 16px stops iOS zooming in on focus */
+}
+.pod-search:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* episode rows */
+.ep-item .lib-title.ep-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
+.ep-desc { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.ep-item.played .ep-title { color: var(--muted); }
+#pdEpisodes .lib-open { padding: 10px 6px; }
+#pdEpisodes .lib-item + .lib-item { border-top: 1px solid var(--line); border-radius: 0; }
+
+/* show sheet header */
+.pod-head { display: flex; gap: 14px; align-items: center; margin: 2px 0 14px; }
+.pod-art { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; flex: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); background: var(--surface-3); }
+.pod-art[hidden] { display: none; }
+.pod-head-text { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pod-head-text h3 { margin: 0; text-align: left; font-size: 18px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#pdFollow { margin-top: 6px; min-width: 110px; }
+#pdFollow.following { background: var(--surface-2); color: var(--text); }

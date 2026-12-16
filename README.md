@@ -20,6 +20,7 @@ Plain HTML/CSS/JS with no build step and no dependencies. Files never leave the 
   - *Remember files on this device* (on by default on phones) stores a private copy in IndexedDB as soon as you pick a file, so it reopens from the library with one tap. On iOS this is the only way, because web pages can't reopen files on their own. Removing an item from the library deletes its copy. Add the app to the Home Screen so iOS doesn't clear the copies after a week without use.
   - On desktop Chrome/Edge, files reopen through the File System Access API without being copied.
 - Queue: pick several files (for example, an audiobook split into parts) and they're lined up in order. Opening or switching files never starts playback by itself; press Play.
+- **Podcasts** from the Apple Podcasts directory: search, open a show, **Follow** it. New episodes land in the **Inbox** (with a badge) and stream straight from the podcast's server, with the same resume, speed and lock-screen controls as files. No account or server is involved: Apple's public Search/Lookup APIs are called from the browser and follows are stored on the device. Web apps can't run in the background on iPhone, so new episodes are checked whenever Kiki is opened or brought back to the front (and every 30 minutes while open), not pushed as notifications.
 - Installable PWA that works offline, with drag & drop and keyboard shortcuts.
 
 ## Running it

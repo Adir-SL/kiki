@@ -1,8 +1,8 @@
 /* Kiki Player service worker: caches the app shell so it opens offline. */
-const CACHE = 'kiki-v7';
+const CACHE = 'kiki-v8';
 const SHELL = [
   './', 'index.html', 'css/app.css',
-  'js/storage.js', 'js/subtitles.js', 'js/metadata.js', 'js/convert.js', 'js/remux.js', 'js/app.js',
+  'js/storage.js', 'js/subtitles.js', 'js/metadata.js', 'js/convert.js', 'js/remux.js', 'js/podcasts.js', 'js/app.js',
   'vendor/ffmpeg/index.js', 'vendor/ffmpeg/classes.js', 'vendor/ffmpeg/const.js', 'vendor/ffmpeg/errors.js',
   'vendor/ffmpeg/types.js', 'vendor/ffmpeg/utils.js', 'vendor/ffmpeg/worker.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

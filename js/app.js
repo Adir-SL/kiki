@@ -330,6 +330,15 @@
     };
   }
 
+  function newEpisodeRecord(entry) {
+    return {
+      key: entry.key, name: entry.name, size: 0, type: '', kind: entry.kind, duration: entry.ep.dur || 0, position: 0,
+      createdAt: Date.now(), rate: settings.lastRate || 1, chapters: null,
+      title: entry.title, artist: entry.artist, album: entry.album,
+      remote: { url: entry.url, pod: entry.pod.id, ep: entry.ep.id },
+    };
+  }
+
   /* ======================= Remembering files (private copies) ======================= */
   // iPhone/Android browsers can't keep a link to a picked file, so the library can only
   // reopen a file if the app keeps its own copy (IndexedDB, on this device only).
@@ -425,19 +434,20 @@
     teardown();
 
     const file = entry.file;
+    const remote = !!entry.remote; // a podcast episode, streamed from its URL
     S.index = i;
     S.entry = entry;
-    let rec = Store.get(entry.key) || newRecord(entry);
+    let rec = Store.get(entry.key) || (remote ? newEpisodeRecord(entry) : newRecord(entry));
     const start = computeStart(rec);
     if (rec.finished) { rec.finished = false; rec.position = 0; }
-    rec.name = file.name;
+    rec.name = remote ? entry.name : file.name;
     rec.updatedAt = Date.now();
     delete rec.bookmarks; // no longer used
     S.rec = rec;
     Store.put(rec);
 
     S.kind = rec.kind;
-    S.title = rec.title || baseName(file.name);
+    S.title = remote ? entry.title : rec.title || baseName(file.name);
     S.artist = rec.artist || '';
     S.album = rec.album || '';
     S.embeddedChapters = [];
@@ -452,19 +462,22 @@
     S.pendingSeek = start > 0 ? start : null;
     S.seekTries = 0;
     S.bgHandoff = false;
-    S.srcVariants = sourceVariants(file);
+    S.srcVariants = remote ? null : sourceVariants(file);
     S.srcTry = 0;
-    S.url = URL.createObjectURL(S.srcVariants[0]);
+    S.url = remote ? entry.url : URL.createObjectURL(S.srcVariants[0]);
 
     document.body.classList.add('has-media');
     $('#mini').hidden = false;
+    if (remote && entry.artwork) Store.setThumb(rec.key, entry.artwork);
     setArtwork(Store.getThumb(rec.key));
 
-    const metaPromise = Meta.parse(file);
+    const metaPromise = remote
+      ? Promise.resolve({ title: '', artist: '', album: '', cover: null, chapters: [], audioTracks: [], subTracks: [], container: null })
+      : Meta.parse(file);
 
     const el = S.kind === 'video' ? V : A;
     M = el;
-    S.remuxMode = S.kind === 'video' && wantsRemux(file);
+    S.remuxMode = !remote && S.kind === 'video' && wantsRemux(file);
     for (const m of S.kind === 'video' ? [V, A] : [A]) { const u = srcFor(m); if (u) m.src = u; } // A: ready for background switching
     if (S.remuxMode) startRemux(token, start);
     setRate(rec.rate || settings.lastRate || 1, false);
@@ -496,7 +509,7 @@
     finalizeChapters();
     renderInfo();
     msMetadata();
-    buildArtwork(meta.cover).then(() => renderLibrary());
+    if (!remote) buildArtwork(meta.cover).then(() => renderLibrary());
 
     // Subtitles: ones picked together with the file, else the ones saved last time.
     if (S.kind !== 'video') {
@@ -940,7 +953,7 @@
       updatePlayState();
       msPosition();
       if (el === V && !S.frameCaptured && !(S.rec && Store.getThumb(S.rec.key))) setTimeout(captureFrame, 1500);
-      if (el === V && !S.ext && 'webkitAudioDecodedByteCount' in V) {
+      if (el === V && !S.ext && !(S.entry && S.entry.remote) && 'webkitAudioDecodedByteCount' in V) {
         const token = S.loadToken;
         setTimeout(() => {
           if (token !== S.loadToken || S.ext || M !== V || V.paused || V.muted) return;
@@ -970,6 +983,7 @@
     el.addEventListener('ended', () => {
       if (el !== M) return;
       S.intendPlay = false;
+      if (S.entry && S.entry.remote) { KikiPods.dismiss(S.entry.ep.id); renderInbox(); }
       if (S.rec) {
         S.rec.finished = true;
         S.rec.position = 0;
@@ -986,7 +1000,7 @@
       if (el !== M || !el.getAttribute('src')) return;
       const code = el.error ? el.error.code : 0;
       // Refused? Try the same file under another type label, keeping the position.
-      if ((code === 3 || code === 4) && el === V && !S.remuxMode && S.entry && isMkv(S.entry.file) && window.KikiRemux && KikiRemux.supported()) {
+      if ((code === 3 || code === 4) && el === V && !S.remuxMode && S.entry && S.entry.file && isMkv(S.entry.file) && window.KikiRemux && KikiRemux.supported()) {
         // This browser can't open MKV either: repackage it.
         S.remuxMode = true;
         for (const m of [A, V]) { m.removeAttribute('src'); try { m.load(); } catch (e) { /* ignore */ } }
@@ -1006,7 +1020,12 @@
       $('#spinner').hidden = true;
       const name = S.entry ? S.entry.name : 'This file';
       const why = ['', 'aborted', 'network/read error', 'decode error', 'format not supported'][code] || 'error';
-      const type = S.entry ? S.entry.file.type || 'no type' : '';
+      const type = S.entry && S.entry.file ? S.entry.file.type || 'no type' : 'stream';
+      if (S.entry && S.entry.remote) {
+        toast(code === 2 ? 'The episode stopped loading. Check your connection and press Play again.' : 'This episode can’t be played (the podcast’s server refused it).', null, null, 8000);
+        updatePlayState();
+        return;
+      }
       if (code === 3 || code === 4) toast(`${name} can’t be played in this browser (${why}; ${type}).`, null, null, 9000);
       else toast(`Couldn’t read ${name} (${why}; ${type}). Try picking it again.`, null, null, 9000);
       updatePlayState();
@@ -1650,13 +1669,18 @@
   }
 
   function renderLibrary() {
-    const recs = Store.all();
+    const recs = Store.all().filter((r) => !r.remote);
+    if (window.KikiPods && $('#inboxList')) renderInbox();
+    if (S.podView && openSheetEl && openSheetEl.id === 'sheetPodcast') {
+      $('#pdEpisodes').innerHTML = S.podView.episodes.map((ep) => episodeRowHtml(ep, S.podView.podcast, { desc: true })).join('');
+    }
     $('#libList').innerHTML = recs.map(libRowHtml).join('');
     $('#libEmpty').hidden = recs.length > 0;
     setText($('#libCount'), recs.length ? `${recs.length} ${recs.length === 1 ? 'item' : 'items'}` : '');
     renderStorageNote();
   }
   function updateLibRow(rec) {
+    if (rec.remote) { updateEpisodeRows(rec); return; }
     const li = $(`#libList .lib-item[data-key="${CSS.escape(rec.key)}"]`);
     if (!li) { renderLibrary(); return; }
     const pct = rec.finished ? 100 : (rec.duration ? clamp((rec.position / rec.duration) * 100, 0, 100) : 0);
@@ -1681,6 +1705,11 @@
   function openRecord(key) {
     const rec = Store.get(key);
     if (!rec) return;
+    if (rec.remote) {
+      const found = KikiPods.findEpisode(rec.remote.pod, rec.remote.ep);
+      if (found && found.pod) playEpisode(found.ep, found.pod);
+      return;
+    }
     if (S.rec && S.rec.key === key) { expandPlayer(); return; }
     const qi = S.queue.findIndex((e) => e.key === key);
     if (qi >= 0) { loadEntry(qi); expandPlayer(); return; }
@@ -1838,10 +1867,12 @@
       <div class="fi-art" style="${S.artwork ? `background-image:url('${S.artwork}')` : ''}"></div>
       <div class="fi-text">
         <strong dir="auto">${esc(S.title)}</strong>
-        <span dir="auto">${esc(r.name)}</span>
-        <span>${kind} · ${fmtSize(r.size)}${dur ? ' · ' + fmtDur(dur) : ''}${S.chapters.length ? ` · ${S.chapters.length} chapters` : ''}</span>
+        <span dir="auto">${esc(S.entry && S.entry.remote ? S.entry.pod.title : r.name)}</span>
+        <span>${S.entry && S.entry.remote ? 'Podcast episode · streaming' : `${kind} · ${fmtSize(r.size)}`}${dur ? ' · ' + fmtDur(dur) : ''}${S.chapters.length ? ` · ${S.chapters.length} chapters` : ''}</span>
       </div>`;
     setText($('#offlineLabel'), S.offlineKeys.has(r.key) ? 'Remove stored copy from this device' : 'Keep on this device');
+    const offBtn = $('#offlineLabel').closest('[data-act]');
+    if (offBtn) offBtn.hidden = !!(S.entry && S.entry.remote);
     $('#clearChapItem').hidden = !(r.chapters && r.chapters.length);
   }
 
@@ -1978,6 +2009,18 @@
         break;
       }
       case 'open': openRecord(el.closest('[data-key]').dataset.key); break;
+      case 'ep-play': {
+        const row = el.closest('[data-ep]');
+        const found = epLookup(row.dataset.pod, row.dataset.ep);
+        if (found) playEpisode(found.ep, found.pod);
+        break;
+      }
+      case 'ep-dismiss': KikiPods.dismiss(el.closest('[data-ep]').dataset.ep); renderInbox(); break;
+      case 'pod-open': {
+        const row = el.closest('[data-pod]');
+        openPodcast(row.dataset.pod, S.podResults && S.podResults.find((p) => p.id === row.dataset.pod));
+        break;
+      }
       case 'remove': removeRecord(el.closest('[data-key]').dataset.key); break;
       case 'clear-library':
         closeSheet();
@@ -2079,12 +2122,248 @@
     });
   }
 
+  /* ======================= Podcasts ======================= */
+  // Episodes stream from their URL through the same player (resume, speed, lock screen…).
+  function playEpisode(ep, pod) {
+    if (!ep || !ep.url) { toast('This episode has no audio link.'); return; }
+    if (S.rec && S.rec.key === 'ep:' + ep.id) { expandPlayer(); return; }
+    S.queue = [{
+      remote: true, key: 'ep:' + ep.id, name: ep.title, url: ep.url, kind: ep.video ? 'video' : 'audio',
+      title: ep.title, artist: pod.title, album: '', artwork: ep.art || pod.art, ep, pod, subFiles: [],
+    }];
+    loadEntry(0);
+    expandPlayer();
+  }
+
+  // Episode/show lookups for rows rendered from search results or an open show sheet.
+  function epLookup(podId, epId) {
+    if (S.podView && S.podView.podcast.id === podId) {
+      const ep = S.podView.episodes.find((e) => e.id === epId);
+      if (ep) return { ep, pod: S.podView.podcast };
+    }
+    const f = KikiPods.findEpisode(podId, epId);
+    return f && f.pod ? f : null;
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const days = Math.floor((Date.now() - ms) / 864e5);
+    if (days < 1 && d.getDate() === new Date().getDate()) return 'Today';
+    if (days < 2) return 'Yesterday';
+    if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  }
+
+  function episodeRowHtml(ep, pod, opts) {
+    const rec = Store.get('ep:' + ep.id);
+    const dur = (rec && rec.duration) || ep.dur;
+    let status = dur ? fmtDur(dur) : '';
+    let pct = 0;
+    if (rec && rec.finished) { status = 'Played'; pct = 100; }
+    else if (rec && dur && rec.position > 1) { status = `${fmtDur((dur - rec.position) / (rec.rate || 1))} left`; pct = clamp(rec.position / dur * 100, 0, 100); }
+    const current = S.rec && S.rec.key === 'ep:' + ep.id;
+    const meta = [opts.showPod ? pod.title : '', fmtDate(ep.date), status].filter(Boolean).join(' · ');
+    return `
+      <li class="lib-item ep-item ${current ? 'current' : ''} ${rec && rec.finished ? 'played' : ''}" data-ep="${esc(ep.id)}" data-pod="${esc(pod.id)}">
+        <button class="lib-open" type="button" data-act="ep-play">
+          ${opts.art ? `<span class="lib-thumb" style="background-image:url('${esc(ep.art || pod.art)}')"></span>` : ''}
+          <span class="lib-text">
+            <span class="lib-title ep-title" dir="auto">${esc(ep.title)}</span>
+            ${opts.desc && ep.desc ? `<span class="ep-desc" dir="auto">${esc(ep.desc)}</span>` : ''}
+            <span class="lib-meta"><svg><use href="#${ep.video ? 'i-film' : 'i-podcast'}"/></svg><span class="lib-status">${esc(meta)}</span></span>
+            ${pct ? `<span class="lib-progress"><i style="transform:scaleX(${pct / 100})"></i></span>` : ''}
+          </span>
+        </button>
+        ${opts.dismiss ? '<button class="icon-btn sm lib-del" type="button" data-act="ep-dismiss" aria-label="Remove from inbox"><svg><use href="#i-x"/></svg></button>' : ''}
+      </li>`;
+  }
+
+  function podRowHtml(p, sub) {
+    return `
+      <li class="lib-item" data-pod="${esc(p.id)}">
+        <button class="lib-open" type="button" data-act="pod-open">
+          <span class="lib-thumb" style="${p.art ? `background-image:url('${esc(p.art)}')` : ''}"></span>
+          <span class="lib-text">
+            <span class="lib-title" dir="auto">${esc(p.title)}</span>
+            <span class="lib-meta"><span class="lib-status" dir="auto">${esc(sub)}</span></span>
+          </span>
+        </button>
+      </li>`;
+  }
+
+  // Refresh the rows of one episode (progress, "left", current) wherever it's listed.
+  function updateEpisodeRows(rec) {
+    const id = rec.remote.ep;
+    for (const li of $$(`.ep-item[data-ep="${CSS.escape(id)}"]`)) {
+      const found = epLookup(li.dataset.pod, id);
+      if (!found) continue;
+      const inInbox = !!li.closest('#inboxList');
+      li.outerHTML = episodeRowHtml(found.ep, found.pod, inInbox ? { art: true, showPod: true, dismiss: true } : { desc: true });
+    }
+  }
+
+  function renderInbox() {
+    const items = KikiPods.inboxItems();
+    $('#inboxList').innerHTML = items.map(({ ep, pod }) => episodeRowHtml(ep, pod, { art: true, showPod: true, dismiss: true })).join('');
+    $('#inboxEmpty').hidden = items.length > 0;
+    $('#inboxClear').hidden = items.length < 2;
+    const following = KikiPods.followed().length;
+    setText($('#inboxEmptyTitle'), following ? 'You’re all caught up.' : 'No new episodes.');
+    setText($('#inboxEmptyText'), following
+      ? 'New episodes from the shows you follow show up here.'
+      : 'Follow shows in Podcasts and their new episodes show up here.');
+    const last = KikiPods.lastChecked();
+    setText($('#inboxNote'), following && last ? `Checked ${fmtDate(last) === 'Today' ? 'at ' + new Date(last).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmtDate(last)}. New episodes are checked each time you open Kiki.` : '');
+    const badge = $('#inboxCount');
+    badge.hidden = !items.length;
+    setText(badge, items.length > 99 ? '99+' : String(items.length));
+    try { if (navigator.setAppBadge) (items.length ? navigator.setAppBadge(items.length) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+
+  function renderPods() {
+    const pods = KikiPods.followed();
+    $('#podList').innerHTML = pods.map((p) => {
+      const n = KikiPods.inbox().filter((x) => x.pod === p.id).length;
+      return podRowHtml(p, [p.author, n ? `${n} new` : ''].filter(Boolean).join(' · '));
+    }).join('');
+    $('#podEmpty').hidden = pods.length > 0;
+    setText($('#podCount'), pods.length ? String(pods.length) : '');
+  }
+
+  async function runPodSearch(term) {
+    $('#podResultsWrap').hidden = false;
+    $('#podFollowWrap').hidden = true;
+    $('#podResults').innerHTML = '';
+    const note = $('#podResultsNote');
+    note.hidden = false;
+    setText(note, 'Searching…');
+    const token = (S.podSearchToken = (S.podSearchToken || 0) + 1);
+    try {
+      const list = await KikiPods.search(term);
+      if (token !== S.podSearchToken) return;
+      S.podResults = list;
+      $('#podResults').innerHTML = list.map((p) => podRowHtml(p, [p.author, p.genre].filter(Boolean).join(' · '))).join('');
+      note.hidden = list.length > 0;
+      setText(note, `No shows found for “${term}”.`);
+    } catch (e) {
+      if (token === S.podSearchToken) setText(note, e.message);
+    }
+  }
+  function closePodSearch() {
+    S.podSearchToken = (S.podSearchToken || 0) + 1;
+    $('#podResultsWrap').hidden = true;
+    $('#podFollowWrap').hidden = false;
+    $('#podQuery').value = '';
+  }
+
+  async function openPodcast(id, hint) {
+    const cachedPod = KikiPods.followed().find((p) => p.id === id) || hint || { id, title: '', author: '', art: '' };
+    const cachedEps = KikiPods.cachedEpisodes(id);
+    S.podView = { podcast: cachedPod, episodes: cachedEps };
+    const paint = () => {
+      const { podcast, episodes } = S.podView;
+      $('#pdArt').src = podcast.art || '';
+      $('#pdArt').hidden = !podcast.art;
+      setText($('#pdTitle'), podcast.title);
+      setText($('#pdAuthor'), podcast.author);
+      const following = KikiPods.isFollowing(id);
+      const btn = $('#pdFollow');
+      btn.textContent = following ? 'Following' : 'Follow';
+      btn.classList.toggle('following', following);
+      $('#pdEpisodes').innerHTML = episodes.map((ep) => episodeRowHtml(ep, podcast, { desc: true })).join('');
+    };
+    paint();
+    setText($('#pdStatus'), cachedEps.length ? '' : 'Loading episodes…');
+    openSheet('sheetPodcast');
+    try {
+      const fresh = await KikiPods.lookup(id, 100);
+      if (!S.podView || S.podView.podcast.id !== id) return;
+      S.podView = { podcast: Object.assign({}, cachedPod, fresh.podcast), episodes: fresh.episodes };
+      paint();
+      setText($('#pdStatus'), fresh.episodes.length ? (fresh.episodes.length >= 100 ? 'Showing the latest 100 episodes.' : '') : 'No episodes available.');
+    } catch (e) {
+      setText($('#pdStatus'), cachedEps.length ? '' : e.message);
+    }
+  }
+
+  function toggleFollow() {
+    const v = S.podView;
+    if (!v) return;
+    const id = v.podcast.id;
+    if (KikiPods.isFollowing(id)) {
+      KikiPods.unfollow(id);
+      toast(`Unfollowed “${v.podcast.title}”`);
+    } else {
+      if (!v.episodes.length) { toast('Wait for the episodes to load, then try again.'); return; }
+      KikiPods.follow(v.podcast, v.episodes);
+      toast(`Following “${v.podcast.title}”. Its latest episode is in your Inbox.`);
+    }
+    $('#pdFollow').textContent = KikiPods.isFollowing(id) ? 'Following' : 'Follow';
+    $('#pdFollow').classList.toggle('following', KikiPods.isFollowing(id));
+    renderPods();
+    renderInbox();
+  }
+
+  // New episodes: checked on open, when the app comes back to the front, and every 30 min.
+  async function checkEpisodes(manual) {
+    if (!KikiPods.followed().length) { if (manual) toast('Follow a show first.'); return; }
+    const btn = $('#inboxRefresh');
+    btn.classList.add('spinning');
+    try {
+      const added = await KikiPods.refresh(manual);
+      renderInbox();
+      renderPods();
+      if (added) toast(`${added} new episode${added > 1 ? 's' : ''} in your Inbox`);
+      else if (manual) toast('No new episodes.');
+    } catch (e) {
+      if (manual) toast(e.message);
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  }
+
+  function setLibTab(name) {
+    S.libTab = name;
+    for (const t of $$('.lib-tab')) {
+      const on = t.dataset.libTab === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on);
+    }
+    for (const p of $$('.lib-pane')) p.hidden = p.dataset.pane !== name;
+    document.body.classList.toggle('tab-files', name === 'files');
+    if (settings.libTab !== name) { settings.libTab = name; Store.saveSettings(settings); }
+  }
+
+  $$('.lib-tab').forEach((t) => t.addEventListener('click', () => setLibTab(t.dataset.libTab)));
+  on('#podSearch', 'submit', (e) => {
+    e.preventDefault();
+    const q = $('#podQuery').value.trim();
+    if (q) { $('#podQuery').blur(); runPodSearch(q); }
+  });
+  on('#podResultsClose', 'click', closePodSearch);
+  on('#pdFollow', 'click', toggleFollow);
+  on('#inboxRefresh', 'click', () => checkEpisodes(true));
+  on('#inboxClear', 'click', () => {
+    const before = KikiPods.inbox();
+    KikiPods.clearInbox();
+    renderInbox();
+    renderPods();
+    toast('Inbox cleared', 'Undo', () => { localStorage.setItem('kiki.inbox', JSON.stringify(before)); renderInbox(); renderPods(); }, 5000);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkEpisodes(false); });
+  setInterval(() => { if (!document.hidden) checkEpisodes(false); }, 30 * 60 * 1000);
+
   /* ======================= Init ======================= */
   function init() {
     buildMenus();
     applySettings();
     setRate(settings.lastRate || 1, false);
     renderLibrary();
+    renderInbox();
+    renderPods();
+    setLibTab(settings.libTab || (KikiPods.followed().length ? 'inbox' : 'files'));
+    setTimeout(() => checkEpisodes(false), 1200);
     renderChapters();
     renderSubsMenu();
     updatePlayState();
