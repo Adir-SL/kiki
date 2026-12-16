@@ -230,7 +230,6 @@
     const next = list.filter((x) => x.id !== String(epId));
     if (next.length !== list.length) saveInbox(next);
   }
-  function clearInbox() { write('inbox', []); }
   // Inbox items with their episode and show details (from the cache).
   function inboxItems() {
     const pods = follows();
@@ -300,6 +299,6 @@
 
   global.KikiPods = {
     search, lookup, fetchFeed, looksLikeFeed, follow, unfollow, isFollowing, followed, cachedEpisodes, findEpisode,
-    inbox, inboxItems, dismiss, clearInbox, refresh, lastChecked,
+    inbox, inboxItems, dismiss, refresh, lastChecked,
   };
 })(window);

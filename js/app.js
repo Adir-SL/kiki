@@ -2207,7 +2207,6 @@
     const items = KikiPods.inboxItems();
     $('#inboxList').innerHTML = items.map(({ ep, pod }) => episodeRowHtml(ep, pod, { art: true, showPod: true, dismiss: true })).join('');
     $('#inboxEmpty').hidden = items.length > 0;
-    $('#inboxClear').hidden = items.length < 2;
     const following = KikiPods.followed().length;
     setText($('#inboxEmptyTitle'), following ? 'You’re all caught up.' : 'No new episodes.');
     setText($('#inboxEmptyText'), following
@@ -2379,13 +2378,6 @@
   on('#podResultsClose', 'click', closePodSearch);
   on('#pdFollow', 'click', toggleFollow);
   on('#inboxRefresh', 'click', () => checkEpisodes(true));
-  on('#inboxClear', 'click', () => {
-    const before = KikiPods.inbox();
-    KikiPods.clearInbox();
-    renderInbox();
-    renderPods();
-    toast('Inbox cleared', 'Undo', () => { localStorage.setItem('kiki.inbox', JSON.stringify(before)); renderInbox(); renderPods(); }, 5000);
-  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkEpisodes(false); });
   setInterval(() => { if (!document.hidden) checkEpisodes(false); }, 30 * 60 * 1000);
 
