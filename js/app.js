@@ -2252,7 +2252,8 @@
       ? 'New episodes from the shows you follow show up here.'
       : 'Follow shows in the Podcasts tab and their new episodes show up here.');
     const last = KikiPods.lastChecked();
-    setText($('#inboxNote'), following && last ? `Checked ${fmtDate(last) === 'Today' ? 'at ' + new Date(last).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmtDate(last)}. New episodes are checked each time you open Kiki.` : '');
+    const t = new Date(last);
+    setText($('#inboxChecked'), following && last ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '');
     const badge = $('#inboxCount');
     badge.hidden = !items.length;
     setText(badge, items.length > 99 ? '99+' : String(items.length));

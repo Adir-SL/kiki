@@ -620,7 +620,9 @@ body:not(.tab-home) .fab { display: none; }
 
 /* No highlight or selection effects: no tap flash, no sticky hover, no long-press text selection
    on lists and controls (text fields still select normally). */
-* { -webkit-tap-highlight-color: transparent; }
+/* No double-tap zoom (pinch zoom still works); also removes the tap delay. Scroll
+   containers don't pass touch-action down, so it's set on every element. */
+* { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* Hover effects only for a real mouse/trackpad: on touch screens they stick after a tap. */
@@ -651,3 +653,5 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .section-note { text-align: center; margin: 12px 0 0; }
 .section-note:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .scrubber:hover .sc-track { height: 8px; margin-top: -4px; } }
+.checked-time { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.checked-time:empty { display: none; }
