@@ -159,7 +159,7 @@
     catch (e) {
       throw new Error(navigator.onLine === false
         ? 'You seem to be offline.'
-        : 'This feed’s server doesn’t let web apps read it (common with Acast, NPR and Spreaker). If the show is in Apple Podcasts, search for it by name instead.');
+        : 'This feed’s server blocks web apps (common with Acast, NPR and Spreaker). Search for the show by name instead.');
     }
     if (!res.ok) throw new Error(res.status === 404 ? 'No feed found at that link (404).' : `The feed’s server answered with an error (HTTP ${res.status}).`);
     const text = await res.text();
