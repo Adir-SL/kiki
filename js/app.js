@@ -15,6 +15,11 @@
 
   const isIOS = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+  // Safari (iPhone, iPad, Mac) can't open MKV at all; those files go through KikiRemux.
+  const isSafari = isIOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg|Android/.test(navigator.userAgent));
+  const isMkv = (f) => /\.mkv$/i.test(f.name) || f.type === 'video/x-matroska';
+  const wantsRemux = (f) => isMkv(f) && window.KikiRemux && KikiRemux.supported()
+    && (isSafari || localStorage.getItem('kiki.forceRemux') === '1');
 
   // Browsers (Safari above all) judge a file by its MIME type. iOS hands over .m4b
   // audiobooks as audio/x-m4b or with no type at all, so Safari refuses to play them.
@@ -28,6 +33,15 @@
     const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [])[1];
     const type = ext && STD_TYPES[ext.toLowerCase()];
     return type && file.type !== type ? new Blob([file], { type }) : file;
+  }
+  // Labels to try, in order, if the browser refuses the file (see the media 'error' handler).
+  function sourceVariants(file) {
+    const out = [playable(file)];
+    if (out[0] !== file) out.push(file);
+    if (/\.(m4b|m4a|aac|mp4)$/i.test(file.name)) {
+      for (const type of ['audio/x-m4a', 'video/mp4']) if (file.type !== type) out.push(new Blob([file], { type }));
+    }
+    return out;
   }
 
   const VIDEO_EXT = /\.(mp4|m4v|mov|mkv|webm|ogv|avi|3gp|ts|mts|m2ts|wmv)$/i;
@@ -241,12 +255,14 @@
         if (e.name === 'AbortError') return;
       }
     }
+    // Reset just before opening (so the same file can be picked again), never right after a
+    // pick: on iOS that can cut off access to the picked file, which long files read for hours.
+    fileInput.value = '';
     fileInput.click();
   }
 
   fileInput.addEventListener('change', () => {
     const files = Array.from(fileInput.files || []);
-    fileInput.value = '';
     if (files.length) handleFiles(files);
   });
 
@@ -312,13 +328,21 @@
     S.url = null;
     if (S.ext) URL.revokeObjectURL(S.ext.url);
     S.ext = null;
+    if (S.vs) S.vs.destroy();
+    S.vs = null;
+    S.remuxMode = false;
     S.meta = null;
     V.muted = false;
     hideAudioBanner();
   }
 
   // The source each element should play: A carries the converted audio when there is one.
-  const srcFor = (el) => (el === A && S.ext ? S.ext.url : S.url);
+  // In remux mode (MKV in Safari) the file itself can't be played: V gets the repackaged
+  // stream once it's ready, A only the converted audio.
+  const srcFor = (el) => {
+    if (el === A) return S.ext ? S.ext.url : S.remuxMode ? null : S.url;
+    return S.remuxMode ? (S.vs ? S.vs.url : null) : S.url;
+  };
   // Is the picture on screen? (video file, not in audio-only mode, and V is either the
   // active element or following the converted audio).
   const videoShown = () => S.kind === 'video' && (M === V || !!S.ext);
@@ -374,7 +398,9 @@
     S.pendingSeek = start > 0 ? start : null;
     S.seekTries = 0;
     S.bgHandoff = false;
-    S.url = URL.createObjectURL(playable(file));
+    S.srcVariants = sourceVariants(file);
+    S.srcTry = 0;
+    S.url = URL.createObjectURL(S.srcVariants[0]);
 
     document.body.classList.add('has-media');
     $('#mini').hidden = false;
@@ -384,8 +410,9 @@
 
     const el = S.kind === 'video' ? V : A;
     M = el;
-    el.src = S.url;
-    if (S.kind === 'video') (el === V ? A : V).src = S.url; // ready for background/audio-only switching
+    S.remuxMode = S.kind === 'video' && wantsRemux(file);
+    for (const m of S.kind === 'video' ? [V, A] : [A]) { const u = srcFor(m); if (u) m.src = u; } // A: ready for background switching
+    if (S.remuxMode) startRemux(token, start);
     setRate(rec.rate || settings.lastRate || 1, false);
     updateModeUI();
     renderInfo();
@@ -522,7 +549,7 @@
   }
 
   function useElement(target, shouldPlay) {
-    if (target === M || !S.url) return;
+    if (target === M || !S.url || !srcFor(target)) return;
     const from = M;
     const t = S.pendingSeek != null ? S.pendingSeek : from.currentTime;
     if (target.getAttribute('src') !== srcFor(target)) target.src = srcFor(target);
@@ -567,7 +594,7 @@
     if (S.ext) URL.revokeObjectURL(S.ext.url);
     S.ext = { url: URL.createObjectURL(blob), track };
     V.muted = true;
-    if (!V.getAttribute('src')) V.src = S.url;
+    if (!V.getAttribute('src') && srcFor(V)) V.src = srcFor(V);
     M.pause();
     M = A;
     A.src = S.ext.url;
@@ -615,6 +642,71 @@
     A.addEventListener(ev, () => { if (S.ext && M === A) followerSync(ev === 'seeked' || ev === 'playing'); });
   }
 
+  /* --- MKV in Safari: repackage the video (KikiRemux) + extract the sound (KikiConvert) --- */
+  function remuxBanner(title, text, action, fraction) {
+    $('#abTitle').textContent = title;
+    $('#abText').textContent = text;
+    $('#abAction').hidden = !action;
+    if (action) { S.bannerAct = action.act; $('#abAction').textContent = action.label; }
+    const bar = $('#abProgress');
+    bar.hidden = fraction === undefined;
+    bar.classList.toggle('indeterminate', fraction === null);
+    if (fraction != null) $('i', bar).style.transform = `scaleX(${fraction})`;
+    $('#audioBanner').hidden = false;
+  }
+
+  async function startRemux(token, start, confirmed) {
+    if (S.remuxing || S.vs) return;
+    const entry = S.entry;
+    // The first time, the converter (31 MB) has to be downloaded: ask before using data.
+    if (!confirmed && !(await KikiConvert.isCached())) {
+      if (token !== S.loadToken) return;
+      remuxBanner('This browser can’t open MKV files directly',
+        'Kiki can play it on this device after a one-time 31 MB download of its converter. Nothing is uploaded.',
+        { act: 'remux', label: 'Download & play' });
+      return;
+    }
+    S.remuxing = true;
+    remuxBanner('Preparing video…', 'Getting the picture ready for this browser.', null, null);
+    try {
+      const ctl = await KikiRemux.open(entry.file, V, {
+        start,
+        onProgress: (p) => {
+          if (token !== S.loadToken) return;
+          if (p.phase === 'download' && p.fraction < 1) remuxBanner('Preparing video…', `Downloading the converter… ${Math.round(p.fraction * 100)}%`, null, p.fraction);
+          else if (p.phase === 'starting' || p.phase === 'probing') remuxBanner('Preparing video…', 'Getting the picture ready for this browser.', null, null);
+        },
+        onError: (e) => console.warn('[kiki] remux', e),
+      });
+      if (token !== S.loadToken) { ctl.destroy(); return; }
+      S.vs = ctl;
+      S.cvCached = true;
+      V.src = ctl.url;
+      V.defaultPlaybackRate = S.rate;
+      V.playbackRate = S.rate;
+      if (M === V) { S.pendingSeek = start > 0 ? start : S.pendingSeek; S.seekTries = 0; }
+      $('#audioBanner').hidden = true;
+      updateModeUI();
+      // Now the sound: saved from last time, or extract it (AAC: seconds; Dolby/DTS: minutes).
+      const saved = await Store.getAudio(S.rec.key);
+      if (token !== S.loadToken) return;
+      if (saved && saved.blob) enableExtAudio(saved.blob, saved.track);
+      else if (!S.meta || S.meta.audioTracks.length) {
+        S.cvMode = 'audio';
+        S.cvTrack = S.meta ? defaultAudioIndex(S.meta) : 0;
+        runConversion();
+      }
+    } catch (e) {
+      if (token !== S.loadToken) return;
+      const msg = (e && e.message) || 'Couldn’t prepare this video.';
+      const hasAudio = !S.meta || S.meta.audioTracks.length;
+      remuxBanner('Can’t show this video here', msg + (hasAudio ? ' You can still listen to it.' : ''),
+        hasAudio ? { act: 'sound-only', label: 'Play sound only' } : null);
+    } finally {
+      S.remuxing = false;
+    }
+  }
+
   /* --- banner + conversion sheet --- */
   function showAudioBanner(kind) {
     if (S.ext || !S.meta) return;
@@ -624,6 +716,7 @@
     $('#abText').textContent = kind === 'unknown'
       ? 'The audio may use a format the browser can’t decode. Kiki can convert it.'
       : `${tr ? codecName(tr.codec) : 'This audio format'} isn’t supported here, so the video would be silent. Kiki can convert it on this device.`;
+    S.bannerAct = null;
     $('#abAction').hidden = false;
     $('#abAction').textContent = 'Fix audio';
     $('#abProgress').hidden = true;
@@ -682,7 +775,7 @@
     $('#cvCancel').textContent = 'Stop';
     $('#cvStatus').hidden = false;
     $('#audioBanner').hidden = false;
-    $('#abTitle').textContent = mode === 'audio' ? 'Converting audio…' : 'Extracting subtitles…';
+    $('#abTitle').textContent = mode === 'audio' ? (S.remuxMode ? 'Getting the sound ready…' : 'Converting audio…') : 'Extracting subtitles…';
     $('#abAction').hidden = true;
     $('#abProgress').hidden = false;
     const started = Date.now();
@@ -720,7 +813,7 @@
       if (result.audio) enableExtAudio(result.audio, track);
       if (openSheetEl && openSheetEl.id === 'sheetConvert') closeSheet();
       toast(result.audio
-        ? `Audio fixed${result.subs.length ? ` · ${result.subs.length} subtitle track${result.subs.length > 1 ? 's' : ''} added` : ''}. Saved for next time.`
+        ? `${S.remuxMode ? 'Sound ready' : 'Audio fixed'}${result.subs.length ? ` · ${result.subs.length} subtitle track${result.subs.length > 1 ? 's' : ''} added` : ''}. Saved for next time.`
         : `${result.subs.length} subtitle track${result.subs.length > 1 ? 's' : ''} added`);
     } catch (e) {
       const stopped = /terminate|abort/i.test(String(e && (e.message || e)));
@@ -734,7 +827,7 @@
   // After metadata is known: restore converted audio, or offer to convert.
   async function checkAudio(token) {
     const meta = S.meta;
-    if (!meta || S.kind !== 'video') return;
+    if (!meta || S.kind !== 'video' || S.remuxMode) return;
     const saved = await Store.getAudio(S.rec.key);
     if (token !== S.loadToken) return;
     if (saved && saved.blob) { enableExtAudio(saved.blob, saved.track); return; }
@@ -838,11 +931,31 @@
     });
     el.addEventListener('error', () => {
       if (el !== M || !el.getAttribute('src')) return;
-      $('#spinner').hidden = true;
       const code = el.error ? el.error.code : 0;
+      // Refused? Try the same file under another type label, keeping the position.
+      if ((code === 3 || code === 4) && el === V && !S.remuxMode && S.entry && isMkv(S.entry.file) && window.KikiRemux && KikiRemux.supported()) {
+        // This browser can't open MKV either: repackage it.
+        S.remuxMode = true;
+        for (const m of [A, V]) { m.removeAttribute('src'); try { m.load(); } catch (e) { /* ignore */ } }
+        startRemux(S.loadToken, S.pendingSeek != null ? S.pendingSeek : 0);
+        return;
+      }
+      if (S.remuxMode && el === A) return;
+      if ((code === 3 || code === 4) && !S.ext && !S.remuxMode && S.srcVariants && S.srcTry + 1 < S.srcVariants.length && el.getAttribute('src') === S.url) {
+        const t = S.pendingSeek != null ? S.pendingSeek : el.currentTime || 0;
+        URL.revokeObjectURL(S.url);
+        S.url = URL.createObjectURL(S.srcVariants[++S.srcTry]);
+        S.pendingSeek = t > 0 ? t : null;
+        S.seekTries = 0;
+        for (const m of [A, V]) if (m.getAttribute('src')) m.src = S.url;
+        return;
+      }
+      $('#spinner').hidden = true;
       const name = S.entry ? S.entry.name : 'This file';
-      if (code === 3 || code === 4) toast(`${name} can’t be played in this browser (unsupported format or codec).`, null, null, 7000);
-      else toast(`Couldn’t read ${name}.`);
+      const why = ['', 'aborted', 'network/read error', 'decode error', 'format not supported'][code] || 'error';
+      const type = S.entry ? S.entry.file.type || 'no type' : '';
+      if (code === 3 || code === 4) toast(`${name} can’t be played in this browser (${why}; ${type}).`, null, null, 9000);
+      else toast(`Couldn’t read ${name} (${why}; ${type}). Try picking it again.`, null, null, 9000);
       updatePlayState();
     });
     el.addEventListener('progress', () => { if (el === M && M.paused) updateTimeUI(); });
@@ -1732,7 +1845,11 @@
   on('#btnMore', 'click', () => { updateMoreSheet(); openSheet('sheetMore'); });
   on('#btnCollapse', 'click', () => collapsePlayer(false));
   on('#miniOpen', 'click', expandPlayer);
-  on('#abAction', 'click', () => openConvertSheet('audio'));
+  on('#abAction', 'click', () => {
+    if (S.bannerAct === 'remux') startRemux(S.loadToken, S.pendingSeek != null ? S.pendingSeek : (M.currentTime || 0), true);
+    else if (S.bannerAct === 'sound-only') { S.bannerAct = null; S.cvMode = 'audio'; S.cvTrack = S.meta ? defaultAudioIndex(S.meta) : 0; runConversion(); }
+    else openConvertSheet('audio');
+  });
   on('#abClose', 'click', () => { $('#audioBanner').hidden = true; });
   on('#cvStart', 'click', runConversion);
   on('#cvCancel', 'click', () => {

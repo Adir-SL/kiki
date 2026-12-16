@@ -62,29 +62,37 @@
     } catch (e) { return false; }
   }
 
-  async function load(onProgress) {
-    if (ff) return ff;
-    if (loading) return loading;
-    loading = (async () => {
-      if (!/^https?:$/.test(location.protocol)) {
-        throw new Error('Audio conversion needs the app to be served over http(s), not opened as a local file.');
-      }
-      const mod = await import(new URL('vendor/ffmpeg/index.js', document.baseURI).href);
+  // A new, separate ffmpeg instance (own worker). Used by load() here and by KikiRemux,
+  // so repackaging video can run while the audio is being converted.
+  let coreURLs = null;
+  async function createInstance(onProgress) {
+    if (!/^https?:$/.test(location.protocol)) {
+      throw new Error('The converter needs the app to be served over http(s), not opened as a local file.');
+    }
+    const mod = await import(new URL('vendor/ffmpeg/index.js', document.baseURI).href);
+    if (!coreURLs) {
       const got = { js: 0, wasm: 0 };
       const report = () => onProgress && onProgress({
         phase: 'download',
         fraction: Math.min(1, (got.js + got.wasm) / CORE_SIZE_ESTIMATE),
       });
-      const [coreURL, wasmURL] = await Promise.all([
+      coreURLs = Promise.all([
         fetchToBlobURL(CDN + 'ffmpeg-core.js', 'text/javascript', (n) => { got.js = n; report(); }),
         fetchToBlobURL(CDN + 'ffmpeg-core.wasm', 'application/wasm', (n) => { got.wasm = n; report(); }),
       ]);
-      if (onProgress) onProgress({ phase: 'starting' });
-      const inst = new mod.FFmpeg();
-      await inst.load({ coreURL, wasmURL });
-      ff = inst;
-      return inst;
-    })();
+      coreURLs.catch(() => { coreURLs = null; });
+    }
+    const [coreURL, wasmURL] = await coreURLs;
+    if (onProgress) onProgress({ phase: 'starting' });
+    const inst = new mod.FFmpeg();
+    await inst.load({ coreURL, wasmURL });
+    return inst;
+  }
+
+  async function load(onProgress) {
+    if (ff) return ff;
+    if (loading) return loading;
+    loading = createInstance(onProgress).then((inst) => { ff = inst; return inst; });
     try { return await loading; } finally { loading = null; }
   }
 
@@ -174,7 +182,15 @@
         };
 
         const args = ['-hide_banner', '-i', input];
-        if (wantAudio) args.push('-map', `0:a:${ai}`, '-ac', '2', '-c:a', 'aac', '-b:a', '160k', '/out_a.m4a');
+        // Stereo (or mono) AAC is copied as-is: seconds instead of minutes. Everything else is
+        // converted to stereo AAC (surround copies would be large to hold in memory on a phone).
+        const copyAudio = wantAudio && /^aac$/i.test(audios[ai].codec) && audios[ai].channels > 0 && audios[ai].channels <= 2;
+        if (wantAudio) {
+          args.push('-map', `0:a:${ai}`);
+          if (copyAudio) args.push('-c:a', 'copy');
+          else args.push('-ac', '2', '-c:a', 'aac', '-b:a', '160k');
+          args.push('/out_a.m4a');
+        }
         if (opts.subs !== false) {
           for (const s of textSubs) args.push('-map', `0:s:${s.j}`, '-c:s', 'srt', `/out_s${s.j}.srt`);
         }
@@ -220,5 +236,5 @@
     busy = false;
   }
 
-  global.KikiConvert = { convert, cancel, isCached, get busy() { return busy; } };
+  global.KikiConvert = { convert, cancel, isCached, createInstance, get busy() { return busy; } };
 })(window);

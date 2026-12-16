@@ -38,6 +38,6 @@ Opening `index.html` straight from disk also works for basic playback.
 
 - **iOS Safari:** audio keeps playing with the screen locked. Safari pauses inline *video* in the background. Kiki tries to hand the video over to an audio stream automatically. If iOS refuses on a given version, use Picture-in-Picture.
 - **iOS** shows either ±skip or previous/next buttons on the lock screen, not both. Choose which in Settings.
-- **Formats** depend on the browser. Chrome, Edge and Firefox play MKV video (H.264/VP9/AV1), and Kiki fixes unsupported audio. Safari can't open MKV at all; use MP4 there. HEVC video plays only where the device supports it.
+- **Formats** depend on the browser. Chrome, Edge and Firefox play MKV video (H.264/VP9/AV1), and Kiki fixes unsupported audio. Safari (iPhone, iPad, Mac) can't open MKV itself, so Kiki repackages the video on the fly (H.264 or HEVC, frames copied, not re-encoded) and extracts the sound, all on the device. The first time this needs the 31 MB converter download. HEVC video plays only where the device supports it.
 - **Fix audio** needs the app served over http(s), not opened as a local file.
 - If full screen shows a message instead of going full screen, the page is inside a frame (for example, an editor preview). Open it in its own tab.
