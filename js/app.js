@@ -2287,6 +2287,26 @@
     }
   }
 
+  // A show from an RSS link: read the feed, then the usual show sheet (with Follow).
+  async function openFeed(link, errorEl) {
+    const btn = $('#feedAdd');
+    btn.disabled = true;
+    btn.textContent = 'Reading…';
+    if (!errorEl) toast('Reading the feed…', null, null, 15000);
+    try {
+      const { podcast } = await KikiPods.fetchFeed(link);
+      $('#toast').classList.remove('show');
+      $('#podQuery').value = '';
+      openPodcast(podcast.id, podcast);
+    } catch (e) {
+      if (errorEl) { errorEl.textContent = e.message; errorEl.hidden = false; }
+      else toast(e.message, null, null, 9000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Add';
+    }
+  }
+
   function toggleFollow() {
     const v = S.podView;
     if (!v) return;
@@ -2339,7 +2359,21 @@
   on('#podSearch', 'submit', (e) => {
     e.preventDefault();
     const q = $('#podQuery').value.trim();
-    if (q) { $('#podQuery').blur(); runPodSearch(q); }
+    if (!q) return;
+    $('#podQuery').blur();
+    if (KikiPods.looksLikeFeed(q)) openFeed(q, null);
+    else runPodSearch(q);
+  });
+  on('#podAddFeed', 'click', () => {
+    $('#feedUrl').value = '';
+    $('#feedError').hidden = true;
+    openSheet('sheetFeed');
+    setTimeout(() => $('#feedUrl').focus(), 250);
+  });
+  on('#feedForm', 'submit', (e) => {
+    e.preventDefault();
+    const url = $('#feedUrl').value.trim();
+    if (url) openFeed(url, $('#feedError'));
   });
   on('#podResultsClose', 'click', closePodSearch);
   on('#pdFollow', 'click', toggleFollow);

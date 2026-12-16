@@ -626,3 +626,11 @@ body:not(.tab-files) .fab { display: none; }
 .pod-head-text h3 { margin: 0; text-align: left; font-size: 18px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #pdFollow { margin-top: 6px; min-width: 110px; }
 #pdFollow.following { background: var(--surface-2); color: var(--text); }
+
+/* RSS */
+.add-feed { display: inline-flex; align-items: center; gap: 6px; margin: -2px 0 6px 2px; font-size: 13.5px; }
+.add-feed svg { width: 16px; height: 16px; }
+.feed-help { margin: 8px 2px 0; }
+.feed-error { margin: 8px 2px 0; color: var(--danger); overflow-wrap: anywhere; }
+.feed-error[hidden] { display: none; }
+#sheetFeed .btn-row { margin-top: 14px; }

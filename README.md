@@ -21,6 +21,7 @@ Plain HTML/CSS/JS with no build step and no dependencies. Files never leave the 
   - On desktop Chrome/Edge, files reopen through the File System Access API without being copied.
 - Queue: pick several files (for example, an audiobook split into parts) and they're lined up in order. Opening or switching files never starts playback by itself; press Play.
 - **Podcasts** from the Apple Podcasts directory: search, open a show, **Follow** it. New episodes land in the **Inbox** (with a badge) and stream straight from the podcast's server, with the same resume, speed and lock-screen controls as files. No account or server is involved: Apple's public Search/Lookup APIs are called from the browser and follows are stored on the device. Web apps can't run in the background on iPhone, so new episodes are checked whenever Kiki is opened or brought back to the front (and every 30 minutes while open), not pushed as notifications.
+- **RSS feeds:** paste a feed link into the Podcasts search box (or use *Add an RSS feed*), including private feeds. Feeds are read directly by the browser, never through a third-party proxy. Most hosts allow that (Megaphone, Simplecast, Anchor, Libsyn, Buzzsprout, Omny, Art19…); a few (Acast, NPR, Spreaker) block it, and Kiki says so.
 - Installable PWA that works offline, with drag & drop and keyboard shortcuts.
 
 ## Running it

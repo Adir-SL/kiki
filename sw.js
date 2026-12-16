@@ -1,5 +1,5 @@
 /* Kiki Player service worker: caches the app shell so it opens offline. */
-const CACHE = 'kiki-v8';
+const CACHE = 'kiki-v9';
 const SHELL = [
   './', 'index.html', 'css/app.css',
   'js/storage.js', 'js/subtitles.js', 'js/metadata.js', 'js/convert.js', 'js/remux.js', 'js/podcasts.js', 'js/app.js',
