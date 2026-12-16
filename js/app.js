@@ -16,6 +16,20 @@
   const isIOS = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isMobile = isIOS || /Android/i.test(navigator.userAgent);
 
+  // Browsers (Safari above all) judge a file by its MIME type. iOS hands over .m4b
+  // audiobooks as audio/x-m4b or with no type at all, so Safari refuses to play them.
+  // Re-label well-known files with a standard type; the bytes are not copied.
+  const STD_TYPES = {
+    m4b: 'audio/mp4', m4a: 'audio/mp4', aac: 'audio/aac', mp3: 'audio/mpeg', wav: 'audio/wav',
+    flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', caf: 'audio/x-caf',
+    mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  };
+  function playable(file) {
+    const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [])[1];
+    const type = ext && STD_TYPES[ext.toLowerCase()];
+    return type && file.type !== type ? new Blob([file], { type }) : file;
+  }
+
   const VIDEO_EXT = /\.(mp4|m4v|mov|mkv|webm|ogv|avi|3gp|ts|mts|m2ts|wmv)$/i;
   const AUDIO_EXT = /\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|weba|aiff?|caf|amr|wma|mka|alac)$/i;
   const SUB_EXT = /\.(srt|vtt|ass|ssa)$/i;
@@ -203,6 +217,10 @@
 
   /* ======================= Opening files ======================= */
   const fileInput = $('#fileInput');
+  // iOS turns `accept` into its own file-type list, and audiobooks (.m4b) and subtitle
+  // files don't match it, so the Files app greys them out. Let iOS show every file;
+  // handleFiles() already sorts out what can be played.
+  if (isIOS) $$('input[type=file]').forEach((el) => el.removeAttribute('accept'));
   const PICKER_TYPES = [{
     description: 'Audio, video & subtitles',
     accept: {
@@ -356,7 +374,7 @@
     S.pendingSeek = start > 0 ? start : null;
     S.seekTries = 0;
     S.bgHandoff = false;
-    S.url = URL.createObjectURL(file);
+    S.url = URL.createObjectURL(playable(file));
 
     document.body.classList.add('has-media');
     $('#mini').hidden = false;
