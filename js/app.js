@@ -529,6 +529,37 @@
 
   }
 
+  // Nothing to play any more: hide the mini player, close the full player, clear the lock screen.
+  function closeMedia() {
+    teardown();
+    S.queue = [];
+    S.index = -1;
+    S.entry = null;
+    S.rec = null;
+    S.intendPlay = false;
+    S.pendingSeek = null;
+    S.title = '';
+    S.artist = '';
+    S.album = '';
+    S.chapters = [];
+    S.subs = [];
+    M = A;
+    document.body.classList.remove('has-media');
+    $('#mini').hidden = true;
+    collapsePlayer();
+    if (isFs()) exitFs();
+    if (openSheetEl) closeSheet(true);
+    if (navigator.mediaSession) {
+      navigator.mediaSession.metadata = null;
+      try { navigator.mediaSession.playbackState = 'none'; } catch (e) { /* ignore */ }
+    }
+    setArtwork(null);
+    renderInfo();
+    renderChapters();
+    updatePlayState();
+    renderLibrary();
+  }
+
   /* ======================= Progress ======================= */
   function saveProgress(force) {
     const rec = S.rec;
@@ -994,6 +1025,8 @@
       updatePlayState();
       if (S.index + 1 < S.queue.length) {
         loadEntry(S.index + 1); // ready, but waits for Play
+      } else {
+        closeMedia(); // nothing left: no "now playing" for something that's over
       }
     });
     el.addEventListener('error', () => {
@@ -1674,19 +1707,25 @@
     if (S.podView && openSheetEl && openSheetEl.id === 'sheetPodcast') {
       $('#pdEpisodes').innerHTML = S.podView.episodes.map((ep) => episodeRowHtml(ep, S.podView.podcast, { desc: true })).join('');
     }
-    $('#libList').innerHTML = recs.map(libRowHtml).join('');
-    $('#libEmpty').hidden = recs.length > 0;
-    setText($('#libCount'), recs.length ? `${recs.length} ${recs.length === 1 ? 'item' : 'items'}` : '');
+    const rows = recs.map(libRowHtml).join('');
+    const count = recs.length ? `${recs.length} ${recs.length === 1 ? 'item' : 'items'}` : '';
+    for (const [list, empty, label] of [['#libList', '#libEmpty', '#libCount'], ['#libListAll', '#libEmptyAll', '#libCountAll']]) {
+      $(list).innerHTML = rows;
+      $(empty).hidden = recs.length > 0;
+      setText($(label), count);
+    }
     renderStorageNote();
   }
   function updateLibRow(rec) {
     if (rec.remote) { updateEpisodeRows(rec); return; }
-    const li = $(`#libList .lib-item[data-key="${CSS.escape(rec.key)}"]`);
-    if (!li) { renderLibrary(); return; }
+    const lis = $$(`.files-list .lib-item[data-key="${CSS.escape(rec.key)}"]`);
+    if (!lis.length) { renderLibrary(); return; }
     const pct = rec.finished ? 100 : (rec.duration ? clamp((rec.position / rec.duration) * 100, 0, 100) : 0);
-    $('.lib-progress i', li).style.transform = `scaleX(${pct / 100})`;
     const status = rec.finished ? 'Finished' : rec.duration && rec.position > 1 ? `${fmtDur((rec.duration - rec.position) / (rec.rate || 1))} left` : fmtDur(rec.duration);
-    setText($('.lib-status', li), status);
+    for (const li of lis) {
+      $('.lib-progress i', li).style.transform = `scaleX(${pct / 100})`;
+      setText($('.lib-status', li), status);
+    }
   }
 
   async function renderStorageNote() {
@@ -1744,8 +1783,8 @@
     const rec = Store.get(key);
     if (!rec) return;
     if (pendingRemoval) pendingRemoval.commit();
-    const li = $(`#libList .lib-item[data-key="${CSS.escape(key)}"]`);
-    if (li) li.hidden = true;
+    const lis = $$(`.files-list .lib-item[data-key="${CSS.escape(key)}"]`);
+    lis.forEach((li) => { li.hidden = true; });
     const timer = setTimeout(() => commit(), 5000);
     function commit() {
       clearTimeout(timer);
@@ -1759,7 +1798,7 @@
     toast(`Removed “${rec.title || rec.name}”`, 'Undo', () => {
       clearTimeout(timer);
       pendingRemoval = null;
-      if (li) li.hidden = false;
+      lis.forEach((li) => { li.hidden = false; });
     }, 5000);
   }
 
@@ -2343,7 +2382,7 @@
   }
 
   function setLibTab(name) {
-    if (name !== 'pods') name = 'inbox'; // files live in the Inbox now
+    if (name !== 'pods' && name !== 'files') name = 'inbox';
     S.libTab = name;
     for (const t of $$('.lib-tab')) {
       const on = t.dataset.libTab === name;
@@ -2351,7 +2390,7 @@
       t.setAttribute('aria-selected', on);
     }
     for (const p of $$('.lib-pane')) p.hidden = p.dataset.pane !== name;
-    document.body.classList.toggle('tab-home', name === 'inbox');
+    document.body.classList.toggle('tab-home', name !== 'pods'); // "+" on Inbox and Files
     if (settings.libTab !== name) { settings.libTab = name; Store.saveSettings(settings); }
   }
 
@@ -2389,7 +2428,7 @@
     renderLibrary();
     renderInbox();
     renderPods();
-    setLibTab(settings.libTab === 'pods' ? 'pods' : 'inbox');
+    setLibTab(settings.libTab || 'inbox');
     setTimeout(() => checkEpisodes(false), 1200);
     renderChapters();
     renderSubsMenu();

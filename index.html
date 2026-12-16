@@ -64,6 +64,7 @@
     <nav class="lib-tabs" role="tablist" aria-label="Library sections">
       <button class="lib-tab" role="tab" type="button" data-lib-tab="inbox">Inbox <span id="inboxCount" class="tab-badge" hidden></span></button>
       <button class="lib-tab" role="tab" type="button" data-lib-tab="pods">Podcasts</button>
+      <button class="lib-tab" role="tab" type="button" data-lib-tab="files">Files</button>
     </nav>
 
     <!-- Inbox (home): new podcast episodes, then your files -->
@@ -88,13 +89,26 @@
           <h2 id="hFiles" class="section-title"><svg><use href="#i-file"/></svg>Files</h2>
           <span id="libCount" class="muted small"></span>
         </div>
-        <ul id="libList" class="lib-list"></ul>
+        <ul id="libList" class="lib-list files-list"></ul>
         <div id="libEmpty" class="lib-empty compact">
           <p>No files yet.</p>
           <p class="muted small">Tap <strong>+</strong> to open an audio or video file (or drop one here). Kiki remembers where you stopped, and your files never leave this device.</p>
         </div>
-        <p id="storageNote" class="section-note muted small"></p>
       </section>
+    </div>
+
+    <!-- Files: all local audio and video (also shown in the Inbox) -->
+    <div class="lib-pane" data-pane="files" hidden>
+      <div class="lib-head-row">
+        <h2 class="section-title">Your files</h2>
+        <span id="libCountAll" class="muted small"></span>
+      </div>
+      <ul id="libListAll" class="lib-list files-list"></ul>
+      <div id="libEmptyAll" class="lib-empty compact">
+        <p>No files yet.</p>
+        <p class="muted small">Tap <strong>+</strong> to open an audio or video file (or drop one here). Kiki remembers where you stopped, and your files never leave this device.</p>
+      </div>
+      <p id="storageNote" class="section-note muted small"></p>
     </div>
 
     <!-- Podcasts: search Apple Podcasts + followed shows -->
