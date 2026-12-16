@@ -86,7 +86,10 @@
 
   /* ======================= Settings ======================= */
   const DEFAULTS = {
-    skipBack: 15, skipFwd: 30, lockScreen: 'skip', bgAudio: true, autoOffline: false,
+    skipBack: 15, skipFwd: 30, lockScreen: 'skip', bgAudio: true,
+    // Phones (and browsers that can't keep a link to the original file) keep a private copy,
+    // so a file reopens from the library without picking it again.
+    keepFiles: isMobile || !window.showOpenFilePicker,
     smartRewind: 3, theme: 'auto', subSize: 1, lastRate: 1,
   };
   let settings = Store.getSettings(DEFAULTS);
@@ -314,7 +317,65 @@
     S.queue = entries;
     loadEntry(start);
     expandPlayer();
+    keepCopies(entries.slice(start).concat(entries.slice(0, start))); // the one playing first
     for (const f of chaps) await importChapterFile(f);
+  }
+
+  function newRecord(entry) {
+    const file = entry.file;
+    return {
+      key: entry.key, name: file.name, size: file.size, type: file.type,
+      kind: isVideoFile(file) ? 'video' : 'audio', duration: 0, position: 0,
+      createdAt: Date.now(), rate: settings.lastRate || 1, chapters: null,
+    };
+  }
+
+  /* ======================= Remembering files (private copies) ======================= */
+  // iPhone/Android browsers can't keep a link to a picked file, so the library can only
+  // reopen a file if the app keeps its own copy (IndexedDB, on this device only).
+  // Copies are made one at a time in the background and removed with the library item.
+  const keepQueue = [];
+  let keepBusy = false;
+  function keepCopies(entries) {
+    if (!settings.keepFiles) return;
+    for (const e of entries) {
+      if (e.handle || S.offlineKeys.has(e.key) || keepQueue.some((q) => q.key === e.key)) continue;
+      if (!Store.get(e.key)) Store.put(newRecord(e)); // so every picked part shows in the library
+      keepQueue.push(e);
+    }
+    renderLibrary();
+    drainKeepQueue();
+  }
+  async function drainKeepQueue() {
+    if (keepBusy) return;
+    keepBusy = true;
+    let saved = 0;
+    const noRoom = [];
+    try {
+      await Store.persist(); // ask the browser not to clear this storage on its own
+      while (keepQueue.length) {
+        const e = keepQueue.shift();
+        if (S.offlineKeys.has(e.key) || !Store.get(e.key)) continue;
+        const est = await Store.estimate();
+        if (est && est.quota && est.quota - (est.usage || 0) < e.file.size * 1.05 + 50e6) { noRoom.push(e.name); continue; }
+        try {
+          await Store.putFile(e.key, e.file);
+          S.offlineKeys.add(e.key);
+          saved++;
+          renderLibrary();
+          if (S.rec && S.rec.key === e.key) updateMoreSheet();
+        } catch (err) { noRoom.push(e.name); }
+      }
+    } finally {
+      keepBusy = false;
+    }
+    if (noRoom.length) {
+      toast(`Not enough free space to remember ${noRoom.length === 1 ? `“${noRoom[0]}”` : `${noRoom.length} files`}. You’ll need to pick ${noRoom.length === 1 ? 'it' : 'them'} again next time.`, null, null, 8000);
+    } else if (saved && !settings.keptHintShown) {
+      settings.keptHintShown = true;
+      Store.saveSettings(settings);
+      toast('Saved on this device. Next time, just tap it in your library.', null, null, 6000);
+    }
   }
 
   /* ======================= Loading ======================= */
@@ -366,14 +427,7 @@
     const file = entry.file;
     S.index = i;
     S.entry = entry;
-    let rec = Store.get(entry.key);
-    if (!rec) {
-      rec = {
-        key: entry.key, name: file.name, size: file.size, type: file.type,
-        kind: isVideoFile(file) ? 'video' : 'audio', duration: 0, position: 0,
-        createdAt: Date.now(), rate: settings.lastRate || 1, chapters: null,
-      };
-    }
+    let rec = Store.get(entry.key) || newRecord(entry);
     const start = computeStart(rec);
     if (rec.finished) { rec.finished = false; rec.position = 0; }
     rec.name = file.name;
@@ -460,7 +514,6 @@
       }
     }
 
-    if (settings.autoOffline && !S.offlineKeys.has(rec.key)) saveOffline(true);
   }
 
   /* ======================= Progress ======================= */

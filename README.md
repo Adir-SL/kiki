@@ -17,7 +17,7 @@ Plain HTML/CSS/JS with no build step and no dependencies. Files never leave the 
 - **MKV chapters, title and cover art** are read from the file. Embedded text subtitles can be extracted from the Subtitles panel.
 - **Background playback.** Lock-screen / notification controls go through the Media Session API (artwork, chapter title, seek, ±skip or chapter buttons). On phones, a playing video switches to an audio stream when the screen locks or the tab is hidden, then switches back when you return. Picture-in-Picture is also available.
 - **Library** with progress and cover art (embedded, or a captured video frame).
-  - *Keep on this device* stores a private copy in IndexedDB so an item reopens with one tap. On iOS this is the only way to do that, because web pages can't reopen files on their own.
+  - *Remember files on this device* (on by default on phones) stores a private copy in IndexedDB as soon as you pick a file, so it reopens from the library with one tap. On iOS this is the only way, because web pages can't reopen files on their own. Removing an item from the library deletes its copy. Add the app to the Home Screen so iOS doesn't clear the copies after a week without use.
   - On desktop Chrome/Edge, files reopen through the File System Access API without being copied.
 - Queue: pick several files (for example, an audiobook split into parts) and they're lined up in order. Opening or switching files never starts playback by itself; press Play.
 - Installable PWA that works offline, with drag & drop and keyboard shortcuts.
