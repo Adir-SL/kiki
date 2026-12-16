@@ -69,8 +69,12 @@
     if (settings.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
     const dark = settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     $('meta[name="theme-color"]').setAttribute('content', dark ? '#0e0d13' : '#f6f4fb');
-    $$('[data-skip="back"]').forEach((el) => { el.textContent = settings.skipBack; });
-    $$('[data-skip="fwd"]').forEach((el) => { el.textContent = settings.skipFwd; });
+    $$('[data-skip-icon]').forEach((el) => {
+      const dir = el.dataset.skipIcon;
+      const svg = skipIcon(dir, el.hasAttribute('data-plain') ? null : (dir === 'back' ? settings.skipBack : settings.skipFwd));
+      const old = el.querySelector('svg');
+      if (old) old.outerHTML = svg; else el.insertAdjacentHTML('afterbegin', svg);
+    });
     $('#btnBack').setAttribute('aria-label', `Back ${settings.skipBack} seconds`);
     $('#btnFwd').setAttribute('aria-label', `Forward ${settings.skipFwd} seconds`);
     $('#stage').style.setProperty('--sub-scale', settings.subSize);
@@ -81,6 +85,18 @@
     });
     $$('#subSizeSeg button').forEach((b) => b.classList.toggle('on', String(settings.subSize) === b.dataset.v));
     msHandlers();
+  }
+
+  /* Skip icon: an almost-closed circle with a solid arrowhead at the top, and the
+   * number of seconds drawn inside the same SVG so it is always exactly centred. */
+  function skipIcon(dir, n) {
+    const fwd = dir === 'fwd';
+    const x = (v) => (fwd ? 32 - v : v);
+    const arc = `M${x(16)} 5.5A11.5 11.5 0 1 ${fwd ? 0 : 1} ${x(6.04)} 11.25`;
+    const head = `M${x(11.2)} 5.5L${x(16.6)} 1.9L${x(16.6)} 9.1Z`;
+    const label = n == null ? '' :
+      `<text x="16" y="17.4" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none" font-size="${String(n).length > 1 ? 10.5 : 12}" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" letter-spacing="-0.4">${n}</text>`;
+    return `<svg class="skip-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="${arc}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="${head}" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>${label}</svg>`;
   }
 
   /* ======================= State ======================= */
@@ -355,7 +371,6 @@
     setRate(rec.rate || settings.lastRate || 1, false);
     updateModeUI();
     renderInfo();
-    renderQueue();
     renderChapters();
     renderSubsMenu();
     updateTimeUI();
@@ -1112,7 +1127,6 @@
     S.chapSig = null;
     finalizeChapters();
     renderChapters();
-    switchTab('chapters');
     toast(`${list.length} chapters ${label || 'imported'}`);
   }
   async function importChapterFile(file) {
@@ -1120,23 +1134,6 @@
       const text = await Subs.decodeFile(file);
       setImportedChapters(Meta.parseChapterText(text), 'imported');
     } catch (e) { toast('Couldn’t read that chapter file'); }
-  }
-
-  /* ======================= Queue ======================= */
-  function renderQueue() {
-    $('#queueList').innerHTML = S.queue.map((e, i) => {
-      const r = Store.get(e.key);
-      const meta = r && r.duration ? (r.finished ? 'Finished' : r.position > 1 ? `${fmtDur(r.duration - r.position)} left` : fmtDur(r.duration)) : fmtSize(e.file.size);
-      return `
-      <li class="row q-row ${i === S.index ? 'active' : ''}">
-        <button class="row-main" type="button" data-act="queue" data-i="${i}">
-          <span class="row-idx">${i === S.index ? '<svg><use href="#i-music"/></svg>' : i + 1}</span>
-          <span class="row-text"><span class="row-title" dir="auto">${esc(e.name)}</span><span class="row-meta">${meta}</span></span>
-        </button>
-      </li>`;
-    }).join('');
-    $('#queueEmpty').hidden = S.queue.length > 1;
-    setText($('#qCount'), S.queue.length > 1 ? String(S.queue.length) : '');
   }
 
   /* ======================= Subtitles ======================= */
@@ -1689,12 +1686,6 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), ms || 3200);
   }
 
-  /* ======================= Tabs ======================= */
-  function switchTab(name) {
-    $$('.tab').forEach((t) => { const on = t.dataset.tab === name; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
-    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === name));
-  }
-
   /* ======================= Wiring ======================= */
   function on(sel, ev, fn) { const el = $(sel); if (el) el.addEventListener(ev, fn); }
 
@@ -1798,7 +1789,6 @@
         if (el.closest('#sheetChapters')) closeSheet();
         break;
       }
-      case 'queue': loadEntry(+el.dataset.i); break;
       case 'open': openRecord(el.closest('[data-key]').dataset.key); break;
       case 'remove': removeRecord(el.closest('[data-key]').dataset.key); break;
       case 'clear-library':
@@ -1814,7 +1804,6 @@
     }
   });
 
-  $$('.tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 
   // Settings controls.
   $$('#sheetSettings [data-setting]').forEach((el) => {
@@ -1909,7 +1898,6 @@
     setRate(settings.lastRate || 1, false);
     renderLibrary();
     renderChapters();
-    renderQueue();
     renderSubsMenu();
     updatePlayState();
     Promise.all([Store.offlineKeys(), Store.handleKeys()]).then(([off, hk]) => {
