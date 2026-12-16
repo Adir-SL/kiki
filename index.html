@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0d13">
+  <meta name="color-scheme" content="dark light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kiki">
+  <meta name="description" content="Play local audiobooks, podcasts and films with chapters, speed control, subtitles and resume.">
+  <title>Kiki Player</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.7v14.6a1.2 1.2 0 0 0 1.8 1l12-7.3a1.2 1.2 0 0 0 0-2l-12-7.3A1.2 1.2 0 0 0 7 4.7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="5.5" y="4" width="4.5" height="16" rx="1.3"/><rect fill="currentColor" stroke="none" x="14" y="4" width="4.5" height="16" rx="1.3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M19 20 9 12l10-8z"/><path d="M5 19V5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect fill="currentColor" x="12" y="11" width="7" height="6" rx="1"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-cast" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4M2 20h.01"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.8"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.8"/><circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.8"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+  </defs>
+</svg>
+
+<div id="app" class="app">
+  <!-- ================= Library ================= -->
+  <section id="library" class="library" aria-label="Library">
+    <header class="lib-header">
+      <div class="brand"><span class="brand-mark"><svg><use href="#i-logo"/></svg></span>Kiki</div>
+      <button id="btnSettings" class="icon-btn" type="button" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+    </header>
+
+    <input type="file" id="fileInput" multiple hidden
+      accept="audio/*,video/*,.m4b,.m4a,.mp3,.aac,.flac,.ogg,.oga,.opus,.wav,.mp4,.m4v,.mov,.mkv,.webm,.srt,.vtt,.ass,.ssa">
+
+    <div class="lib-head-row">
+      <h2 class="section-title">Your library</h2>
+      <span id="libCount" class="muted small"></span>
+    </div>
+    <ul id="libList" class="lib-list"></ul>
+    <div id="libEmpty" class="lib-empty">
+      <p>Nothing here yet.</p>
+      <p class="muted small">Tap <strong>+</strong> to open a file (or drop one here). Kiki remembers where you stopped. Your files stay on this device and are never uploaded.</p>
+    </div>
+    <p id="storageNote" class="storage-note muted small"></p>
+  </section>
+
+  <!-- ================= Mini player (mobile) ================= -->
+  <div id="mini" class="mini" hidden>
+    <div class="mini-progress"><div id="miniFill"></div></div>
+    <button id="miniOpen" class="mini-main" type="button" aria-label="Open player">
+      <span class="mini-thumb" id="miniThumb"></span>
+      <span class="mini-text">
+        <span id="miniTitle" class="mini-title" dir="auto"></span>
+        <span id="miniSub" class="mini-sub" dir="auto"></span>
+      </span>
+    </button>
+    <button id="miniPlay" class="icon-btn" type="button" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+    <button id="miniFwd" class="icon-btn skip-btn sm" type="button" aria-label="Skip forward"><svg><use href="#i-fwd"/></svg><span class="skip-num" data-skip="fwd">30</span></button>
+  </div>
+
+  <!-- ================= Player ================= -->
+  <section id="player" class="player" aria-label="Player">
+    <div id="emptyPlayer" class="empty-player">
+      <div class="ep-art"><svg><use href="#i-logo"/></svg></div>
+      <h2>Nothing playing</h2>
+      <p class="muted">Open a file from your device, or drop it anywhere on this window.</p>
+    </div>
+
+    <div class="player-inner">
+      <header class="player-top">
+        <button id="btnCollapse" class="icon-btn only-mobile" type="button" aria-label="Minimize player"><svg><use href="#i-down"/></svg></button>
+        <div class="top-label"><span id="topKind">Now playing</span></div>
+        <button id="btnMore" class="icon-btn" type="button" aria-label="More options"><svg><use href="#i-more"/></svg></button>
+      </header>
+
+      <div id="stage" class="stage audio">
+        <video id="video" playsinline webkit-playsinline preload="metadata" x-webkit-airplay="allow" autopictureinpicture></video>
+        <div id="art" class="art"><img id="artImg" alt=""><div id="artFallback" class="art-fallback"></div></div>
+        <div id="subsBox" class="subs" aria-live="off"></div>
+        <div id="tapZone" class="tap-zone"></div>
+        <div id="flashL" class="seek-flash left"><svg><use href="#i-back"/></svg><span></span></div>
+        <div id="flashR" class="seek-flash right"><svg><use href="#i-fwd"/></svg><span></span></div>
+        <div id="spinner" class="spinner" hidden></div>
+        <button id="btnStageFs" class="stage-fs icon-btn" type="button" aria-label="Full screen"><svg><use href="#i-max"/></svg></button>
+
+        <div id="overlay" class="overlay">
+          <div class="ov-top">
+            <button id="ovExit" class="icon-btn" type="button" aria-label="Exit full screen"><svg><use href="#i-min"/></svg></button>
+            <div class="ov-title"><span id="ovTitle" dir="auto"></span><small id="ovChapter" dir="auto"></small></div>
+          </div>
+          <div class="ov-center">
+            <button id="ovBack" class="icon-btn skip-btn" type="button" aria-label="Skip back"><svg><use href="#i-back"/></svg><span class="skip-num" data-skip="back">15</span></button>
+            <button id="ovPlay" class="icon-btn ov-play" type="button" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+            <button id="ovFwd" class="icon-btn skip-btn" type="button" aria-label="Skip forward"><svg><use href="#i-fwd"/></svg><span class="skip-num" data-skip="fwd">30</span></button>
+          </div>
+          <div class="ov-bottom">
+            <div id="ovScrub" class="scrubber"></div>
+            <div class="ov-row">
+              <span id="ovTime" class="ov-time">0:00 / 0:00</span>
+              <span class="spacer"></span>
+              <button id="ovChapters" class="icon-btn" type="button" aria-label="Chapters"><svg><use href="#i-list"/></svg></button>
+              <button id="ovCc" class="icon-btn" type="button" aria-label="Subtitles"><svg><use href="#i-cc"/></svg></button>
+              <button id="ovSpeed" class="pill-btn speed-label" type="button" aria-label="Playback speed">1×</button>
+              <button id="ovFs" class="icon-btn" type="button" aria-label="Exit full screen"><svg><use href="#i-min"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <audio id="audio" preload="metadata"></audio>
+
+      <div id="audioBanner" class="banner" hidden>
+        <div class="banner-icon"><svg><use href="#i-headphones"/></svg></div>
+        <div class="banner-text">
+          <strong id="abTitle">No sound?</strong>
+          <span id="abText"></span>
+          <div id="abProgress" class="ab-progress" hidden><i></i></div>
+        </div>
+        <button id="abAction" class="solid-btn sm" type="button">Fix audio</button>
+        <button id="abClose" class="icon-btn sm" type="button" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
+      </div>
+
+      <div class="np-info">
+        <h1 id="npTitle" dir="auto"></h1>
+        <p id="npSub" class="muted" dir="auto"></p>
+      </div>
+
+      <div class="scrub-wrap">
+        <div id="scrub" class="scrubber"></div>
+        <div class="times">
+          <span id="tCur">0:00</span>
+          <span id="tChap" class="t-chap"></span>
+          <span id="tRem">-0:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="btnSpeed" class="pill-btn speed-label" type="button" aria-label="Playback speed">1×</button>
+        <button id="btnPrevCh" class="icon-btn" type="button" aria-label="Previous chapter"><svg><use href="#i-prev"/></svg></button>
+        <button id="btnBack" class="icon-btn skip-btn" type="button" aria-label="Skip back"><svg><use href="#i-back"/></svg><span class="skip-num" data-skip="back">15</span></button>
+        <button id="btnPlay" class="play-btn" type="button" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+        <button id="btnFwd" class="icon-btn skip-btn" type="button" aria-label="Skip forward"><svg><use href="#i-fwd"/></svg><span class="skip-num" data-skip="fwd">30</span></button>
+        <button id="btnNextCh" class="icon-btn" type="button" aria-label="Next chapter"><svg><use href="#i-next"/></svg></button>
+        <span class="ctrl-spacer" aria-hidden="true"></span>
+      </div>
+
+      <div class="actions video-only">
+        <button id="btnCc" class="action video-only" type="button"><svg><use href="#i-cc"/></svg><span>Subtitles</span></button>
+        <button id="btnFs" class="action video-only" type="button"><svg><use href="#i-max"/></svg><span>Full screen</span></button>
+        <button id="btnPip" class="action video-only" type="button" hidden><svg><use href="#i-pip"/></svg><span>PiP</span></button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="chapters" type="button">Chapters <span id="chapCount" class="count"></span></button>
+        <button class="tab" role="tab" data-tab="queue" type="button">Up next <span id="qCount" class="count"></span></button>
+      </div>
+      <div class="tab-panels">
+        <div class="tab-panel active" data-panel="chapters">
+          <ul id="chapList" class="row-list"></ul>
+          <div id="chapEmpty" class="list-empty">
+            <p>No chapters in this file.</p>
+            <div class="btn-row">
+              <button class="ghost-btn" type="button" data-act="import-chapters"><svg><use href="#i-file"/></svg>Import file</button>
+              <button class="ghost-btn" type="button" data-act="paste-chapters"><svg><use href="#i-clipboard"/></svg>Paste list</button>
+            </div>
+          </div>
+        </div>
+        <div class="tab-panel" data-panel="queue">
+          <ul id="queueList" class="row-list"></ul>
+          <div id="queueEmpty" class="list-empty"><p>Select several files at once to play them in order.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= Sheets ================= -->
+<div id="backdrop" class="backdrop" hidden></div>
+
+<div id="sheetSpeed" class="sheet" role="dialog" aria-label="Playback speed" hidden>
+  <div class="sheet-grip"></div>
+  <h3>Playback speed</h3>
+  <div class="speed-big"><span id="speedValue">1.00</span>×</div>
+  <div class="stepper">
+    <button class="round-btn" type="button" data-speed-step="-0.05" aria-label="Slower">−</button>
+    <input id="speedRange" type="range" min="0.5" max="3" step="0.05" value="1" aria-label="Speed">
+    <button class="round-btn" type="button" data-speed-step="0.05" aria-label="Faster">+</button>
+  </div>
+  <div class="chips" id="speedChips"></div>
+  <p class="muted small center">Speed is remembered for each file.</p>
+</div>
+
+<div id="sheetChapters" class="sheet tall" role="dialog" aria-label="Chapters" hidden>
+  <div class="sheet-grip"></div>
+  <h3>Chapters</h3>
+  <ul id="chapListSheet" class="row-list"></ul>
+  <div id="chapListSheetEmpty" class="list-empty"><p>No chapters in this file.</p></div>
+</div>
+
+<div id="sheetConvert" class="sheet" role="dialog" aria-label="Fix audio" hidden>
+  <div class="sheet-grip"></div>
+  <h3 id="cvTitle">Fix audio</h3>
+  <p id="cvIntro" class="muted small"></p>
+  <div id="cvTracks" class="menu"></div>
+  <div id="cvStatus" class="cv-status" hidden>
+    <div class="ab-progress big"><i id="cvBar"></i></div>
+    <p id="cvStatusText" class="muted small center"></p>
+  </div>
+  <div class="btn-row end">
+    <button class="ghost-btn" type="button" id="cvCancel">Cancel</button>
+    <button class="solid-btn" type="button" id="cvStart">Convert audio</button>
+  </div>
+</div>
+
+<div id="sheetSubs" class="sheet" role="dialog" aria-label="Subtitles" hidden>
+  <div class="sheet-grip"></div>
+  <h3>Subtitles</h3>
+  <div class="menu" id="subsMenu"></div>
+  <button class="ghost-btn wide" type="button" data-act="load-subs"><svg><use href="#i-file"/></svg>Load subtitle file (.srt, .vtt, .ass)</button>
+  <button class="ghost-btn wide" type="button" data-act="extract-subs" id="extractSubsBtn" hidden><svg><use href="#i-download"/></svg><span>Extract subtitles from the file</span></button>
+  <div class="setting-row">
+    <span>Timing</span>
+    <div class="stepper sm">
+      <button class="round-btn" type="button" data-sub-offset="-0.5" aria-label="Earlier">−</button>
+      <span id="subOffset" class="mono">0.0 s</span>
+      <button class="round-btn" type="button" data-sub-offset="0.5" aria-label="Later">+</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span>Size</span>
+    <div class="seg" id="subSizeSeg">
+      <button type="button" data-v="0.8">S</button><button type="button" data-v="1">M</button><button type="button" data-v="1.3">L</button><button type="button" data-v="1.7">XL</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheetMore" class="sheet" role="dialog" aria-label="More" hidden>
+  <div class="sheet-grip"></div>
+  <div class="file-info" id="fileInfo"></div>
+  <div class="menu">
+    <button class="menu-item" type="button" data-act="toggle-offline"><svg><use href="#i-download"/></svg><span id="offlineLabel">Keep on this device</span></button>
+    <button class="menu-item video-only" type="button" data-act="load-subs"><svg><use href="#i-cc"/></svg><span>Load subtitles…</span></button>
+    <button class="menu-item" type="button" data-act="import-chapters"><svg><use href="#i-file"/></svg><span>Import chapters from file…</span></button>
+    <button class="menu-item" type="button" data-act="paste-chapters"><svg><use href="#i-clipboard"/></svg><span>Paste chapter list…</span></button>
+    <button class="menu-item" type="button" data-act="clear-chapters" id="clearChapItem"><svg><use href="#i-x"/></svg><span>Remove imported chapters</span></button>
+  </div>
+</div>
+
+<div id="sheetPaste" class="sheet" role="dialog" aria-label="Paste chapters" hidden>
+  <div class="sheet-grip"></div>
+  <h3>Paste chapters</h3>
+  <p class="muted small">One per line, e.g. <code>00:00 Intro</code> or <code>1:02:30 - Part Two</code>. WebVTT, ffmetadata and JSON chapters work too.</p>
+  <textarea id="pasteArea" rows="8" placeholder="00:00:00 Opening credits&#10;00:04:12 Chapter 1&#10;00:31:45 Chapter 2"></textarea>
+  <div class="btn-row end">
+    <button class="ghost-btn" type="button" data-close>Cancel</button>
+    <button class="solid-btn" type="button" id="pasteApply">Use chapters</button>
+  </div>
+</div>
+
+<div id="sheetSettings" class="sheet" role="dialog" aria-label="Settings" hidden>
+  <div class="sheet-grip"></div>
+  <h3>Settings</h3>
+  <div class="setting-row"><span>Skip back</span><div class="seg" data-setting="skipBack"><button type="button" data-v="5">5s</button><button type="button" data-v="10">10s</button><button type="button" data-v="15">15s</button><button type="button" data-v="30">30s</button></div></div>
+  <div class="setting-row"><span>Skip forward</span><div class="seg" data-setting="skipFwd"><button type="button" data-v="10">10s</button><button type="button" data-v="15">15s</button><button type="button" data-v="30">30s</button><button type="button" data-v="60">60s</button></div></div>
+  <div class="setting-row"><span>Lock-screen buttons<small>iOS shows either skip or track buttons, not both</small></span><div class="seg" data-setting="lockScreen"><button type="button" data-v="skip">Skip</button><button type="button" data-v="chapters">Chapters</button></div></div>
+  <div class="setting-row"><span>Rewind on resume</span><div class="seg" data-setting="smartRewind"><button type="button" data-v="0">Off</button><button type="button" data-v="3">3s</button><button type="button" data-v="10">10s</button><button type="button" data-v="30">30s</button></div></div>
+  <label class="setting-row"><span>Keep video playing as audio in background<small>Switches to an audio stream when the screen locks or you leave the tab</small></span><input type="checkbox" class="switch" data-setting="bgAudio"></label>
+  <label class="setting-row"><span>Keep opened files on this device<small>Stores a private copy so items reopen with one tap (uses storage)</small></span><input type="checkbox" class="switch" data-setting="autoOffline"></label>
+  <div class="setting-row"><span>Theme</span><div class="seg" data-setting="theme"><button type="button" data-v="auto">Auto</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="light">Light</button></div></div>
+  <p id="settingsStorage" class="muted small"></p>
+  <p class="muted small">Keyboard: Space play/pause · ← → skip · Shift+← → chapter · [ ] speed · F full screen · C subtitles (video)</p>
+  <button class="ghost-btn wide danger" type="button" data-act="clear-library"><svg><use href="#i-trash"/></svg>Clear library and stored files</button>
+</div>
+
+<button id="btnOpen" class="fab" type="button" aria-label="Open audio or video files"><svg><use href="#i-plus"/></svg></button>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
+<div id="dropHint" class="drop-hint" hidden><div>Drop to play</div></div>
+
+<input type="file" id="subInput" hidden accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip">
+<input type="file" id="chapInput" hidden accept=".txt,.json,.vtt,.cue,.chapters,.ffmetadata,text/plain,application/json">
+
+<script src="js/storage.js"></script>
+<script src="js/subtitles.js"></script>
+<script src="js/metadata.js"></script>
+<script src="js/convert.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
