@@ -217,9 +217,7 @@ body.in-fs .fab, body.player-open .fab { display: none; }
 /* ---------- player ---------- */
 .player {
   position: fixed; inset: 0; z-index: 40;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(var(--tint), 0.38), transparent 70%),
-    var(--bg);
+  background: var(--bg);
   overflow-y: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   transform: translateY(105%);
