@@ -64,24 +64,38 @@
     <nav class="lib-tabs" role="tablist" aria-label="Library sections">
       <button class="lib-tab" role="tab" type="button" data-lib-tab="inbox">Inbox <span id="inboxCount" class="tab-badge" hidden></span></button>
       <button class="lib-tab" role="tab" type="button" data-lib-tab="pods">Podcasts</button>
-      <button class="lib-tab" role="tab" type="button" data-lib-tab="files">Files</button>
     </nav>
 
-    <!-- Inbox: new episodes from followed shows -->
+    <!-- Inbox (home): new podcast episodes, then your files -->
     <div class="lib-pane" data-pane="inbox">
-      <div class="lib-head-row">
-        <h2 class="section-title">New episodes</h2>
-        <span class="head-actions">
-          <button id="inboxClear" class="text-btn" type="button" hidden>Clear all</button>
-          <button id="inboxRefresh" class="icon-btn sm" type="button" aria-label="Check for new episodes"><svg><use href="#i-refresh"/></svg></button>
-        </span>
-      </div>
-      <ul id="inboxList" class="lib-list"></ul>
-      <div id="inboxEmpty" class="lib-empty">
-        <p id="inboxEmptyTitle">No new episodes.</p>
-        <p id="inboxEmptyText" class="muted small"></p>
-      </div>
-      <p id="inboxNote" class="storage-note muted small"></p>
+      <section class="home-section" aria-labelledby="hEpisodes">
+        <div class="lib-head-row">
+          <h2 id="hEpisodes" class="section-title"><svg><use href="#i-podcast"/></svg>New episodes</h2>
+          <span class="head-actions">
+            <button id="inboxClear" class="text-btn" type="button" hidden>Clear all</button>
+            <button id="inboxRefresh" class="icon-btn sm" type="button" aria-label="Check for new episodes"><svg><use href="#i-refresh"/></svg></button>
+          </span>
+        </div>
+        <ul id="inboxList" class="lib-list"></ul>
+        <div id="inboxEmpty" class="lib-empty compact">
+          <p id="inboxEmptyTitle">No new episodes.</p>
+          <p id="inboxEmptyText" class="muted small"></p>
+        </div>
+        <p id="inboxNote" class="section-note muted small"></p>
+      </section>
+
+      <section class="home-section" aria-labelledby="hFiles">
+        <div class="lib-head-row">
+          <h2 id="hFiles" class="section-title"><svg><use href="#i-file"/></svg>Files</h2>
+          <span id="libCount" class="muted small"></span>
+        </div>
+        <ul id="libList" class="lib-list"></ul>
+        <div id="libEmpty" class="lib-empty compact">
+          <p>No files yet.</p>
+          <p class="muted small">Tap <strong>+</strong> to open an audio or video file (or drop one here). Kiki remembers where you stopped, and your files never leave this device.</p>
+        </div>
+        <p id="storageNote" class="section-note muted small"></p>
+      </section>
     </div>
 
     <!-- Podcasts: search Apple Podcasts + followed shows -->
@@ -106,19 +120,6 @@
       </div>
     </div>
 
-    <!-- Files: local audio and video -->
-    <div class="lib-pane" data-pane="files">
-      <div class="lib-head-row">
-        <h2 class="section-title">Your files</h2>
-        <span id="libCount" class="muted small"></span>
-      </div>
-      <ul id="libList" class="lib-list"></ul>
-      <div id="libEmpty" class="lib-empty">
-        <p>Nothing here yet.</p>
-        <p class="muted small">Tap <strong>+</strong> to open a file (or drop one here). Kiki remembers where you stopped. Your files stay on this device and are never uploaded.</p>
-      </div>
-      <p id="storageNote" class="storage-note muted small"></p>
-    </div>
   </section>
 
   <!-- ================= Mini player (mobile) ================= -->

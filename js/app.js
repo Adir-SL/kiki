@@ -2212,7 +2212,7 @@
     setText($('#inboxEmptyTitle'), following ? 'You’re all caught up.' : 'No new episodes.');
     setText($('#inboxEmptyText'), following
       ? 'New episodes from the shows you follow show up here.'
-      : 'Follow shows in Podcasts and their new episodes show up here.');
+      : 'Follow shows in the Podcasts tab and their new episodes show up here.');
     const last = KikiPods.lastChecked();
     setText($('#inboxNote'), following && last ? `Checked ${fmtDate(last) === 'Today' ? 'at ' + new Date(last).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmtDate(last)}. New episodes are checked each time you open Kiki.` : '');
     const badge = $('#inboxCount');
@@ -2344,6 +2344,7 @@
   }
 
   function setLibTab(name) {
+    if (name !== 'pods') name = 'inbox'; // files live in the Inbox now
     S.libTab = name;
     for (const t of $$('.lib-tab')) {
       const on = t.dataset.libTab === name;
@@ -2351,7 +2352,7 @@
       t.setAttribute('aria-selected', on);
     }
     for (const p of $$('.lib-pane')) p.hidden = p.dataset.pane !== name;
-    document.body.classList.toggle('tab-files', name === 'files');
+    document.body.classList.toggle('tab-home', name === 'inbox');
     if (settings.libTab !== name) { settings.libTab = name; Store.saveSettings(settings); }
   }
 
@@ -2396,7 +2397,7 @@
     renderLibrary();
     renderInbox();
     renderPods();
-    setLibTab(settings.libTab || (KikiPods.followed().length ? 'inbox' : 'files'));
+    setLibTab(settings.libTab === 'pods' ? 'pods' : 'inbox');
     setTimeout(() => checkEpisodes(false), 1200);
     renderChapters();
     renderSubsMenu();
